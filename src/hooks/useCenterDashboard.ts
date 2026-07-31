@@ -173,6 +173,50 @@ export function useCenterDashboard(centerId?: string) {
     enabled: true,
   });
 
+  // Fetch recent exam results for this center's students
+  const resultsQuery = useQuery({
+    queryKey: ['center-recent-results', centerId],
+    queryFn: async (): Promise<RecentResult[]> => {
+      const { data, error } = await supabase
+        .from('student_results')
+        .select(`
+          id, status, exam_date, result_date,
+          theory_marks, theory_total, theory_grace,
+          practical_marks, practical_total, practical_grace,
+          students!inner (name, enrollment_no),
+          courses!inner (name)
+        `)
+        .order('exam_date', { ascending: false })
+        .limit(5);
+
+      if (error) throw error;
+
+      return (data || []).map((r: any) => {
+        const theory = Math.round(Number(r.theory_marks) + Number(r.theory_grace));
+        const practical = Math.round(Number(r.practical_marks) + Number(r.practical_grace));
+        const theory_total = Math.round(Number(r.theory_total));
+        const practical_total = Math.round(Number(r.practical_total));
+        const final = theory + practical;
+        const total = theory_total + practical_total;
+        return {
+          id: r.id,
+          name: r.students?.name ?? '-',
+          enrollment_no: r.students?.enrollment_no ?? '-',
+          course_name: r.courses?.name ?? '-',
+          status: r.status,
+          theory,
+          theory_total,
+          practical,
+          practical_total,
+          final,
+          total,
+          percent: total > 0 ? Math.round((final / total) * 100) : 0,
+          date: r.result_date ?? r.exam_date,
+        };
+      });
+    },
+  });
+
   return {
     stats: statsQuery.data,
     isStatsLoading: statsQuery.isLoading,
@@ -182,6 +226,8 @@ export function useCenterDashboard(centerId?: string) {
     isEnquiriesLoading: enquiriesQuery.isLoading,
     recentAdmissions: admissionsQuery.data || [],
     isAdmissionsLoading: admissionsQuery.isLoading,
+    recentResults: resultsQuery.data || [],
+    isResultsLoading: resultsQuery.isLoading,
     isLoading: statsQuery.isLoading || stockQuery.isLoading || enquiriesQuery.isLoading || admissionsQuery.isLoading,
   };
 }
