@@ -34,6 +34,22 @@ export interface RecentAdmission {
   admission_date: string;
 }
 
+export interface RecentResult {
+  id: string;
+  name: string;
+  enrollment_no: string;
+  course_name: string;
+  status: string;
+  theory: number;
+  theory_total: number;
+  practical: number;
+  practical_total: number;
+  final: number;
+  total: number;
+  percent: number;
+  date: string;
+}
+
 export function useCenterDashboard(centerId?: string) {
   // Fetch dashboard stats for the center
   const statsQuery = useQuery({
