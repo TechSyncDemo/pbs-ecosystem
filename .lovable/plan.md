@@ -1,26 +1,22 @@
-# Cap theory marks at the course maximum
+# Reduce theory grace from 75 to 45 for four students
 
-## What is wrong
+## Change
 
-The four students all sit in the same course (Certificate in Smart Office Automation with AI, theory max 100). Their raw theory scores are fine, but each has **75 grace marks** added on theory, so the final theory figure printed on results/marksheets exceeds 100:
+Set theory grace to **45** (currently 75) for these four declared results in the Certificate in Smart Office Automation with AI course:
 
-| Student | Enrollment | Theory raw | Grace | Theory shown |
+| Student | Enrollment | Theory raw | New grace | New theory total |
 |---|---|---|---|---|
-| Mrudula Mahesh Mhatre | PBS2600323 | 48 | 75 | 123 |
-| Tanvi Mithun Bhoir | PBS2600312 | 39 | 75 | 114 |
-| Achal Anil Patil | PBS2600288 | 34 | 75 | 109 |
-| Sayali Manilal Patil | PBS2600279 | 45 | 75 | 120 |
+| Mrudula Mahesh Mhatre | PBS2600323 | 48 | 45 | 93 |
+| Tanvi Mithun Bhoir | PBS2600312 | 39 | 45 | 84 |
+| Achal Anil Patil | PBS2600288 | 34 | 45 | 79 |
+| Sayali Manilal Patil | PBS2600279 | 45 | 45 | 90 |
 
-Verified across the whole database: no row has raw theory above its total, and practical is clean everywhere. These 4 rows are the only ones where raw + grace crosses the theory total.
+All four now land under the 100 theory maximum.
 
-## Fix
+## Also updated
 
-1. **Correct the four records** — reduce theory grace so theory raw + grace equals exactly 100 (grace becomes 52, 61, 66, 55 respectively). Recompute the stored combined `marks_obtained` / `grace_marks` for those declared rows so certificates and verification stay consistent.
-2. **Prevent recurrence in the database** — add a check constraint on `student_results` so `theory_marks + theory_grace` can never exceed `theory_total`, and the same for practical.
-3. **Prevent recurrence in the admin UI** — in the super admin Results page, clamp the grace input so it can't push theory (or practical) above the course maximum, and show a short inline note when the entered grace is trimmed.
+The stored combined `grace_marks` field on each of those result rows drops from 75 to 45 so the certificate/verification figures stay consistent with the theory + practical breakdown. Practical marks and raw theory scores are untouched.
 
 ## Technical notes
 
-- Data correction runs as an update on `student_results` for the four enrollment numbers.
-- New constraints: `chk_theory_final_within_total` and `chk_practical_final_within_total` on `public.student_results`.
-- UI clamp lives in `src/pages/admin/Results.tsx` where grace is committed via `useUpdateGrace`.
+Single data update on `public.student_results`, matched by the four enrollment numbers via `students`. No schema or code changes.
