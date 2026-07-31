@@ -13,6 +13,7 @@ import {
   BookOpen,
   CheckCircle,
   Star,
+  GraduationCap,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -39,7 +40,7 @@ function formatDate(dateString: string): string {
 
 export default function CenterDashboard() {
   const { user } = useAuth();
-  const { stats, stockItems, recentEnquiries, recentAdmissions, isLoading, isStatsLoading, isStockLoading, isEnquiriesLoading, isAdmissionsLoading } = useCenterDashboard(user?.centerId);
+  const { stats, stockItems, recentEnquiries, recentAdmissions, recentResults, isLoading, isStatsLoading, isStockLoading, isEnquiriesLoading, isAdmissionsLoading, isResultsLoading } = useCenterDashboard(user?.centerId);
 
   const dashboardStats = [
     {
@@ -213,6 +214,76 @@ export default function CenterDashboard() {
                   <ShoppingCart className="w-4 h-4 mr-2" />
                   Order More Stock
                 </Link>
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Recent Exam Results */}
+          <Card className="lg:col-span-2 border-0 shadow-card">
+            <CardHeader className="flex flex-row items-center justify-between pb-4">
+              <CardTitle className="font-heading text-lg flex items-center gap-2">
+                <GraduationCap className="w-5 h-5 text-primary" />
+                Recent Exam Results
+              </CardTitle>
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/center/results">View all</Link>
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {isResultsLoading ? (
+                <div className="space-y-3">
+                  {[1, 2, 3].map((i) => (
+                    <Skeleton key={i} className="h-16 w-full" />
+                  ))}
+                </div>
+              ) : recentResults.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <GraduationCap className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>No exam results yet</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {recentResults.map((r) => (
+                    <div key={r.id} className="flex items-center justify-between gap-4 p-3 rounded-lg bg-muted/50">
+                      <div className="min-w-0">
+                        <p className="font-medium truncate">{r.name}</p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {r.enrollment_no} &middot; {r.course_name}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-sm">
+                          Theory <span className="font-semibold">{r.theory}/{r.theory_total}</span>
+                          {' · '}
+                          Practical{' '}
+                          <span className="font-semibold">
+                            {r.status === 'awaiting_practical' ? '—' : `${r.practical}/${r.practical_total}`}
+                          </span>
+                        </p>
+                        <div className="flex items-center justify-end gap-2 mt-1">
+                          {r.status === 'declared' && (
+                            <span className="text-xs text-muted-foreground">
+                              Final {r.final}/{r.total} ({r.percent}%)
+                            </span>
+                          )}
+                          <Badge
+                            variant={r.status === 'declared' ? 'default' : 'secondary'}
+                            className="text-xs capitalize"
+                          >
+                            {r.status === 'awaiting_practical'
+                              ? 'Awaiting practical'
+                              : r.status === 'pending'
+                                ? 'Awaiting declaration'
+                                : 'Declared'}
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <Button className="w-full mt-4" variant="outline" asChild>
+                <Link to="/center/results">View Exam Results</Link>
               </Button>
             </CardContent>
           </Card>
