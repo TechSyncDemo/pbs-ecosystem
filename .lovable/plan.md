@@ -1,21 +1,26 @@
-## Goal
-Increase center stock for 41 rows in `Stock_Details.xlsx`. Payments were collected offline, so no Razorpay order or payment record is needed.
+# Cap theory marks at the course maximum
 
-## Verified data (no mismatches)
-- All 18 center codes in the file exist in `centers` (PBS272026002…PBS272026045).
-- All "New Course Name" values map cleanly to existing rows in `courses`, and each course already has a `stock_items` row (created automatically by `auto_create_stock_item_for_course`).
+## What is wrong
 
-## How stock will be added
-For each of the 41 rows, call the existing DB function:
-```
-SELECT increment_center_stock(<center_id>, <stock_item_id>, <qty>);
-```
-This upserts into `center_stock` (adds to existing quantity if a row already exists, otherwise inserts). I'll run a single SQL batch that joins the spreadsheet values against `centers.code` and `stock_items.course_id` to resolve UUIDs — no hardcoded IDs in the migration.
+The four students all sit in the same course (Certificate in Smart Office Automation with AI, theory max 100). Their raw theory scores are fine, but each has **75 grace marks** added on theory, so the final theory figure printed on results/marksheets exceeds 100:
 
-## Audit trail
-No `orders` / `order_items` / `razorpay_*` rows will be created. The only record will be `center_stock.last_updated = now()` for the bumped rows.
+| Student | Enrollment | Theory raw | Grace | Theory shown |
+|---|---|---|---|---|
+| Mrudula Mahesh Mhatre | PBS2600323 | 48 | 75 | 123 |
+| Tanvi Mithun Bhoir | PBS2600312 | 39 | 75 | 114 |
+| Achal Anil Patil | PBS2600288 | 34 | 75 | 109 |
+| Sayali Manilal Patil | PBS2600279 | 45 | 75 | 120 |
 
-If you'd also like an offline-order paper trail (one `orders` row per center with `payment_status = 'offline_paid'` and matching `order_items`), say the word and I'll add that as a second step.
+Verified across the whole database: no row has raw theory above its total, and practical is clean everywhere. These 4 rows are the only ones where raw + grace crosses the theory total.
 
-## Verification after run
-Read back `center_stock` for the affected (center, course) pairs and confirm quantities increased by the expected amounts. Report any row that didn't update.
+## Fix
+
+1. **Correct the four records** — reduce theory grace so theory raw + grace equals exactly 100 (grace becomes 52, 61, 66, 55 respectively). Recompute the stored combined `marks_obtained` / `grace_marks` for those declared rows so certificates and verification stay consistent.
+2. **Prevent recurrence in the database** — add a check constraint on `student_results` so `theory_marks + theory_grace` can never exceed `theory_total`, and the same for practical.
+3. **Prevent recurrence in the admin UI** — in the super admin Results page, clamp the grace input so it can't push theory (or practical) above the course maximum, and show a short inline note when the entered grace is trimmed.
+
+## Technical notes
+
+- Data correction runs as an update on `student_results` for the four enrollment numbers.
+- New constraints: `chk_theory_final_within_total` and `chk_practical_final_within_total` on `public.student_results`.
+- UI clamp lives in `src/pages/admin/Results.tsx` where grace is committed via `useUpdateGrace`.
