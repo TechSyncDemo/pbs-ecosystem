@@ -119,14 +119,17 @@ Deno.serve(async (req) => {
   }
 
   // Create/update a student_results row in awaiting_practical with theory marks
-  const theory_marks = Math.round(Number(
-    payload.theory_marks ?? payload.marks_obtained ?? 0
-  ));
   const courseRow = (student as { courses?: { theory_max_marks?: number; practical_max_marks?: number } }).courses;
-  const theory_total = Number(
-    payload.theory_total ?? payload.total_marks ?? courseRow?.theory_max_marks ?? 100
-  );
+  // Theory is always graded out of the course's configured theory max (never above it).
+  const theory_total = Number(courseRow?.theory_max_marks ?? 100);
   const practical_total = Number(courseRow?.practical_max_marks ?? 100);
+  const rawScore = Number(payload.theory_marks ?? payload.marks_obtained ?? 0);
+  const rawTotal = Number(payload.theory_total ?? payload.total_marks ?? 0);
+  const pct = rawTotal > 0 ? (rawScore / rawTotal) * 100 : rawScore;
+  const theory_marks = Math.min(
+    theory_total,
+    Math.max(0, Math.round((pct / 100) * theory_total))
+  );
   const exam_date = completed_at.toISOString().slice(0, 10);
 
   const { data: existing } = await supabase

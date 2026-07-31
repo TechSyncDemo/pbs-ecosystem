@@ -170,9 +170,22 @@ Deno.serve(async (req) => {
       }
 
       const courseRow = (student as { courses?: { theory_max_marks?: number; practical_max_marks?: number } }).courses;
-      const theory_marks = Math.round(Number(a.theory_marks ?? a.score ?? a.percentage ?? 0));
-      const theory_total = Number(a.theory_total ?? a.total_questions ?? courseRow?.theory_max_marks ?? 100);
+      // Theory is always graded out of the course's configured theory max (never above it).
+      const theory_total = Number(courseRow?.theory_max_marks ?? 100);
       const practical_total = Number(courseRow?.practical_max_marks ?? 100);
+      // Prefer an explicit percentage; otherwise scale raw score by its own denominator.
+      const rawScore = Number(a.theory_marks ?? a.score ?? 0);
+      const rawTotal = Number(a.theory_total ?? a.total_questions ?? 0);
+      const pct =
+        a.percentage != null
+          ? Number(a.percentage)
+          : rawTotal > 0
+            ? (rawScore / rawTotal) * 100
+            : rawScore;
+      const theory_marks = Math.min(
+        theory_total,
+        Math.max(0, Math.round((pct / 100) * theory_total))
+      );
       const exam_date = completed_at.toISOString().slice(0, 10);
 
       const { data: existing } = await admin
