@@ -253,6 +253,51 @@ export default function AdminOrders() {
         </Tabs>
       </div>
 
+      {/* Order Items Overlay */}
+      <Dialog open={!!itemsOrder} onOpenChange={(o) => !o && setItemsOrder(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Items in {itemsOrder?.order_no}</DialogTitle>
+            <DialogDescription>
+              Center: {itemsOrder?.center_name} · Total: Rs. {Number(itemsOrder?.total_amount || 0).toLocaleString('en-IN')}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-lg border overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/50">
+                  <TableHead>Item</TableHead>
+                  <TableHead>Code</TableHead>
+                  <TableHead className="text-center">Qty</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(itemsOrder?.items || []).length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center h-20 text-muted-foreground">
+                      No items recorded for this order.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  itemsOrder!.items!.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell className="font-medium">{item.stock_items?.name || '—'}</TableCell>
+                      <TableCell className="font-mono text-xs">{item.stock_items?.code || '—'}</TableCell>
+                      <TableCell className="text-center">{item.quantity}</TableCell>
+                      <TableCell className="text-right">Rs. {Number(item.total_price).toLocaleString('en-IN')}</TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setItemsOrder(null)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Manual Payment Verification Dialog */}
       <Dialog open={isVerifyOpen} onOpenChange={setIsVerifyOpen}>
         <DialogContent className="max-w-lg">
