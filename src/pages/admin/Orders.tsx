@@ -149,9 +149,7 @@ export default function AdminOrders() {
                       <TableBody>
                         {orders.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                              No orders found
-                            </TableCell>
+                            <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                               No orders found
                             </TableCell>
                           </TableRow>
