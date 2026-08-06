@@ -152,6 +152,8 @@ export default function AdminOrders() {
                             <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                               No orders found
                             </TableCell>
+                              No orders found
+                            </TableCell>
                           </TableRow>
                         ) : (
                           orders.map((order) => (
