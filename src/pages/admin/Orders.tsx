@@ -9,6 +9,7 @@ import {
   Building,
   Copy,
   AlertTriangle,
+  Eye,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AdminLayout from '@/layouts/AdminLayout';
@@ -47,6 +48,7 @@ import { useAllCenterStocks } from '@/hooks/useStock';
 
 export default function AdminOrders() {
   const [isVerifyOpen, setIsVerifyOpen] = useState(false);
+  const [itemsOrder, setItemsOrder] = useState<OrderWithDetails | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<OrderWithDetails | null>(null);
   const [selectedCenterId, setSelectedCenterId] = useState<string | null>(null);
 
@@ -138,6 +140,7 @@ export default function AdminOrders() {
                           <TableHead>Order No</TableHead>
                           <TableHead>Center</TableHead>
                           <TableHead>Amount</TableHead>
+                          <TableHead>Items</TableHead>
                           <TableHead>Payment</TableHead>
                           <TableHead>Status</TableHead>
                           <TableHead className="w-12"></TableHead>
@@ -156,6 +159,12 @@ export default function AdminOrders() {
                               <TableCell className="font-medium">{order.order_no}</TableCell>
                               <TableCell>{order.center_name}</TableCell>
                               <TableCell>Rs. {Number(order.total_amount).toLocaleString('en-IN')}</TableCell>
+                              <TableCell>
+                                <Button variant="ghost" size="sm" onClick={() => setItemsOrder(order)}>
+                                  <Eye className="w-4 h-4 mr-1" />
+                                  {order.items?.length ?? 0} item{(order.items?.length ?? 0) === 1 ? '' : 's'}
+                                </Button>
+                              </TableCell>
                               <TableCell className="flex items-center gap-2">
                                 {getPaymentIcon(order.payment_status)}
                                 {order.payment_status === 'paid' ? 'Paid' : 'Pending'}
