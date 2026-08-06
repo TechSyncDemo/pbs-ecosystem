@@ -10,7 +10,7 @@ export type OrderItem = Tables<'order_items'>;
 
 export interface OrderWithDetails extends Order {
   center_name?: string;
-  items?: OrderItem[];
+  items?: (OrderItem & { stock_items?: { name: string; code: string } | null })[];
 }
 
 // Fetch all orders (admin view)
@@ -23,7 +23,7 @@ export function useAllOrders() {
         .select(`
           *,
           centers(name),
-          order_items(*)
+          order_items(*, stock_items(name, code))
         `)
         .order('created_at', { ascending: false });
 
