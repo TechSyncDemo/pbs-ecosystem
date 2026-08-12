@@ -139,6 +139,7 @@ export default function AdminOrders() {
                         <TableRow className="bg-muted/50">
                           <TableHead>Order No</TableHead>
                           <TableHead>Center</TableHead>
+                          <TableHead>Date & Time</TableHead>
                           <TableHead>Amount</TableHead>
                           <TableHead>Items</TableHead>
                           <TableHead>Payment</TableHead>
@@ -150,6 +151,8 @@ export default function AdminOrders() {
                         {orders.length === 0 ? (
                           <TableRow>
                             <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                              No orders found
+                            </TableCell>
                               No orders found
                             </TableCell>
                           </TableRow>
