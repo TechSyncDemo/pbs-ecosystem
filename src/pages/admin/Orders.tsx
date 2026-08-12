@@ -139,6 +139,7 @@ export default function AdminOrders() {
                         <TableRow className="bg-muted/50">
                           <TableHead>Order No</TableHead>
                           <TableHead>Center</TableHead>
+                          <TableHead>Date & Time</TableHead>
                           <TableHead>Amount</TableHead>
                           <TableHead>Items</TableHead>
                           <TableHead>Payment</TableHead>
@@ -149,7 +150,7 @@ export default function AdminOrders() {
                       <TableBody>
                         {orders.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                            <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                               No orders found
                             </TableCell>
                           </TableRow>
@@ -158,6 +159,12 @@ export default function AdminOrders() {
                             <TableRow key={order.id}>
                               <TableCell className="font-medium">{order.order_no}</TableCell>
                               <TableCell>{order.center_name}</TableCell>
+                              <TableCell className="whitespace-nowrap text-sm">
+                                {new Date(order.created_at).toLocaleString('en-IN', {
+                                  day: '2-digit', month: 'short', year: 'numeric',
+                                  hour: '2-digit', minute: '2-digit', hour12: true,
+                                })}
+                              </TableCell>
                               <TableCell>Rs. {Number(order.total_amount).toLocaleString('en-IN')}</TableCell>
                               <TableCell>
                                 <Button variant="ghost" size="sm" onClick={() => setItemsOrder(order)}>
