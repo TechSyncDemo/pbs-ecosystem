@@ -63,27 +63,64 @@ Deno.serve(async (req) => {
   if (!apiKey) return json(500, { error: "EXAM_PORTAL_API_KEY not configured" });
 
   const incoming = new URL(req.url);
-  const upstream = new URL(LIST_ATTEMPTS_URL);
-  for (const k of ["exam_id", "enrollment_id", "from", "to", "passed", "limit", "offset"]) {
+  const baseParams = new URLSearchParams();
+  for (const k of ["exam_id", "enrollment_id", "from", "to", "passed"]) {
     const v = incoming.searchParams.get(k);
-    if (v) upstream.searchParams.set(k, v);
+    if (v) baseParams.set(k, v);
   }
-  if (!upstream.searchParams.has("limit")) upstream.searchParams.set("limit", "500");
 
-  const upstreamRes = await fetch(upstream.toString(), {
-    method: "GET",
-    headers: { "x-api-key": apiKey, "Content-Type": "application/json" },
-  });
-  const upstreamText = await upstreamRes.text();
-  if (!upstreamRes.ok) {
-    console.error("list-attempts upstream error", upstreamRes.status, upstreamText);
-    // Graceful degradation: return 200 so the client doesn't crash on a 502.
+  const requestedLimit = Number(incoming.searchParams.get("limit") ?? "500");
+  const maxTotal = Number.isFinite(requestedLimit) && requestedLimit > 0 ? requestedLimit : 500;
+  let startOffset = Number(incoming.searchParams.get("offset") ?? "0");
+  if (!Number.isFinite(startOffset) || startOffset < 0) startOffset = 0;
+
+  // The exam portal returns HTTP 500 on large page sizes, so pull in small pages.
+  const attempts: Attempt[] = [];
+  let lastError: { status: number; detail: string } | null = null;
+
+  for (let offset = startOffset; attempts.length < maxTotal; ) {
+    const pageSize = Math.min(50, maxTotal - attempts.length);
+    let pageAttempts: Attempt[] | null = null;
+
+    for (const size of [pageSize, Math.ceil(pageSize / 2), 10]) {
+      const upstream = new URL(LIST_ATTEMPTS_URL);
+      baseParams.forEach((v, k) => upstream.searchParams.set(k, v));
+      upstream.searchParams.set("limit", String(size));
+      upstream.searchParams.set("offset", String(offset));
+
+      const res = await fetch(upstream.toString(), {
+        method: "GET",
+        headers: { "x-api-key": apiKey, "Content-Type": "application/json" },
+      });
+      const text = await res.text();
+      if (!res.ok) {
+        console.error("list-attempts upstream error", res.status, `limit=${size} offset=${offset}`, text);
+        lastError = { status: res.status, detail: text };
+        continue;
+      }
+      try {
+        const parsed = JSON.parse(text) as { attempts?: Attempt[] };
+        pageAttempts = Array.isArray(parsed.attempts) ? parsed.attempts : [];
+        lastError = null;
+        break;
+      } catch {
+        lastError = { status: 200, detail: "invalid_upstream_json" };
+      }
+    }
+
+    if (pageAttempts === null) break;
+    attempts.push(...pageAttempts);
+    offset += pageAttempts.length || 1;
+    if (pageAttempts.length < pageSize) break;
+  }
+
+  if (attempts.length === 0 && lastError) {
     return json(200, {
       ok: false,
       fallback: true,
       error: "EXAM_PORTAL_UNAVAILABLE",
-      upstream_status: upstreamRes.status,
-      detail: upstreamText,
+      upstream_status: lastError.status,
+      detail: lastError.detail,
       fetched: 0,
       imported: 0,
       skipped: 0,
@@ -91,21 +128,6 @@ Deno.serve(async (req) => {
     });
   }
 
-  let parsed: { attempts?: Attempt[] };
-  try {
-    parsed = JSON.parse(upstreamText);
-  } catch {
-    return json(200, {
-      ok: false,
-      fallback: true,
-      error: "invalid_upstream_json",
-      fetched: 0,
-      imported: 0,
-      skipped: 0,
-      failed: 0,
-    });
-  }
-  const attempts = Array.isArray(parsed.attempts) ? parsed.attempts : [];
 
   let imported = 0;
   let skipped = 0;
