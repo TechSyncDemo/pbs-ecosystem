@@ -69,8 +69,8 @@ Deno.serve(async (req) => {
     if (v) baseParams.set(k, v);
   }
 
-  const requestedLimit = Number(incoming.searchParams.get("limit") ?? "500");
-  const maxTotal = Number.isFinite(requestedLimit) && requestedLimit > 0 ? requestedLimit : 500;
+  const requestedLimit = Number(incoming.searchParams.get("limit") ?? "200");
+  const maxTotal = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 300) : 200;
   let startOffset = Number(incoming.searchParams.get("offset") ?? "0");
   if (!Number.isFinite(startOffset) || startOffset < 0) startOffset = 0;
 
