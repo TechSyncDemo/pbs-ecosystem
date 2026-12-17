@@ -8,6 +8,20 @@
       "when": 1797489335872,
       "tag": "0000_selected_security_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797489574689,
+      "tag": "0001_verify_selected_security_fixes",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797489629340,
+      "tag": "0002_tutorial_paths_office_approval",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,63 @@
+-- Transactional security regression checks; the deliberate inner exception rolls back every fixture.
+DO $$
+DECLARE actor uuid; center uuid; other_center uuid; course uuid; item uuid; v_authorization uuid; v_order_id uuid; student_id uuid;
+BEGIN
+ BEGIN
+  PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
+  SELECT ur.user_id INTO actor FROM public.user_roles ur JOIN public.profiles p ON p.id=ur.user_id WHERE ur.role='center_admin' LIMIT 1;
+  IF actor IS NULL THEN RAISE EXCEPTION 'No center identity available for permission tests'; END IF;
+  INSERT INTO public.centers(code,name) VALUES('SECURITY-TRANSACTION-TEST','Security transaction fixture') RETURNING id INTO center;
+  INSERT INTO public.centers(code,name) VALUES('SECURITY-OTHER-TEST','Other security fixture') RETURNING id INTO other_center;
+  SELECT id INTO v_authorization FROM public.authorizations LIMIT 1;
+  INSERT INTO public.courses(code,name,fee,exam_fee,authorization_id,status,loyalty_points) VALUES('SEC-TEST','Security fixture',400,200,v_authorization,'active',5) RETURNING id INTO course;
+  SELECT id INTO item FROM public.stock_items WHERE course_id=course;
+  INSERT INTO public.center_courses(center_id,course_id,status) VALUES(center,course,'active');
+  INSERT INTO public.center_stock(center_id,stock_item_id,quantity) VALUES(center,item,1);
+  UPDATE public.profiles SET center_id=center WHERE id=actor;
+  PERFORM set_config('request.jwt.claims',json_build_object('sub',actor,'role','authenticated')::text,true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  IF NOT public.has_role(auth.uid(),'center_admin') THEN RAISE EXCEPTION 'Self role lookup broke'; END IF;
+  IF public.get_user_center_id(auth.uid()) IS DISTINCT FROM center THEN RAISE EXCEPTION 'Self membership lookup broke'; END IF;
+  IF public.has_role(gen_random_uuid(),'super_admin') THEN RAISE EXCEPTION 'Foreign role exposed'; END IF;
+  IF public.get_user_center_id(gen_random_uuid()) IS NOT NULL THEN RAISE EXCEPTION 'Foreign membership exposed'; END IF;
+  BEGIN UPDATE public.profiles SET center_id=other_center WHERE id=actor;
+   RAISE EXCEPTION 'Membership change allowed'; EXCEPTION WHEN raise_exception THEN IF SQLERRM='Membership change allowed' THEN RAISE; END IF; END;
+  BEGIN UPDATE public.centers SET loyalty_points=99999 WHERE id=center;
+   RAISE EXCEPTION 'Loyalty change allowed'; EXCEPTION WHEN raise_exception THEN IF SQLERRM='Loyalty change allowed' THEN RAISE; END IF; END;
+  BEGIN PERFORM public.increment_center_stock(other_center,item,100);
+   RAISE EXCEPTION 'Stock inflation allowed'; EXCEPTION WHEN raise_exception THEN IF SQLERRM='Stock inflation allowed' THEN RAISE; END IF; END;
+  BEGIN PERFORM public.decrement_stock(other_center,course,-100);
+   RAISE EXCEPTION 'Foreign stock consumption allowed'; EXCEPTION WHEN raise_exception THEN IF SQLERRM='Foreign stock consumption allowed' THEN RAISE; END IF; END;
+  IF EXISTS(SELECT 1 FROM public.app_settings) THEN RAISE EXCEPTION 'Settings exposed'; END IF;
+  INSERT INTO public.students(enrollment_no,center_id,course_id,name,phone,password) VALUES('SECURITY-ROLL-1',center,course,'Security Test Student','0000000000','test-only') RETURNING id INTO student_id;
+  IF (SELECT quantity FROM public.center_stock WHERE center_id=center AND stock_item_id=item)<>0 THEN RAISE EXCEPTION 'Admission did not consume exactly one kit'; END IF;
+  IF (SELECT loyalty_points FROM public.centers WHERE id=center)<>5 THEN RAISE EXCEPTION 'Legitimate loyalty trigger broke'; END IF;
+  BEGIN INSERT INTO public.students(enrollment_no,center_id,course_id,name,phone) VALUES('SECURITY-ROLL-2',center,course,'No Stock','0000000000');
+   RAISE EXCEPTION 'Admission without stock allowed'; EXCEPTION WHEN raise_exception THEN IF SQLERRM='Admission without stock allowed' THEN RAISE; END IF; END;
+  BEGIN INSERT INTO public.student_results(student_id,course_id,exam_date,marks_obtained,total_marks,status,certificate_no) VALUES(student_id,course,CURRENT_DATE,100,100,'declared','FAKECERT');
+   RAISE EXCEPTION 'Certificate issuance allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO public.orders(order_no,center_id,total_amount,status,payment_status) VALUES('SECURITY-ORDER',center,1,'pending','pending') RETURNING id INTO v_order_id;
+  INSERT INTO public.order_items(order_id,stock_item_id,quantity,unit_price,total_price) VALUES(v_order_id,item,1,1,1);
+  IF (SELECT total_amount FROM public.orders WHERE id=v_order_id)<>412 THEN RAISE EXCEPTION '400 plus 3 percent must equal 412'; END IF;
+  IF (SELECT unit_price FROM public.order_items oi WHERE oi.order_id=v_order_id)<>400 THEN RAISE EXCEPTION 'Client price accepted'; END IF;
+  BEGIN UPDATE public.orders SET payment_status='paid' WHERE id=v_order_id;
+   RAISE EXCEPTION 'Unverified payment allowed'; EXCEPTION WHEN raise_exception THEN IF SQLERRM='Unverified payment allowed' THEN RAISE; END IF; END;
+  BEGIN PERFORM public.validate_coupon('test',other_center,400);
+   RAISE EXCEPTION 'Foreign coupon lookup allowed'; EXCEPTION WHEN raise_exception THEN IF SQLERRM='Foreign coupon lookup allowed' THEN RAISE; END IF; END;
+  BEGIN PERFORM public.finalize_order(v_order_id,'pay_fake','order_fake','fake');
+   RAISE EXCEPTION 'Client payment finalization allowed'; EXCEPTION WHEN raise_exception THEN IF SQLERRM='Client payment finalization allowed' THEN RAISE; END IF; END;
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
+  INSERT INTO public.coupons(code,discount_type,discount_value,status) VALUES('SECURITYCOUPON','percentage',10,'active');
+  PERFORM set_config('request.jwt.claims',json_build_object('sub',actor,'role','authenticated')::text,true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  PERFORM public.apply_coupon_to_order('SECURITYCOUPON',center,v_order_id,999999);
+  IF (SELECT discount_amount FROM public.orders WHERE id=v_order_id)<>40 THEN RAISE EXCEPTION 'Coupon trusted supplied amount'; END IF;
+  IF (SELECT total_amount FROM public.orders WHERE id=v_order_id)<>370.80 THEN RAISE EXCEPTION 'Discount plus 3 percent total incorrect'; END IF;
+  EXECUTE 'RESET ROLE';
+  RAISE EXCEPTION USING ERRCODE='P0002',MESSAGE='selected_security_tests_passed';
+ EXCEPTION WHEN no_data_found THEN
+  IF SQLERRM<>'selected_security_tests_passed' THEN RAISE; END IF;
+ END;
+ RAISE NOTICE 'Selected security tests passed. All fixtures rolled back.';
+END $$;

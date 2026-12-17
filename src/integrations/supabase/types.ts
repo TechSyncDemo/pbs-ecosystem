@@ -1290,6 +1290,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      tutorial_object_path: { Args: { value: string }; Returns: string }
       validate_coupon: {
         Args: { _center_id: string; _code: string; _order_amount: number }
         Returns: Json
