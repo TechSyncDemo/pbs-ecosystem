@@ -132,36 +132,18 @@ export function useCreateOrder() {
 export function useUpdateOrderStatus() {
   const queryClient = useQueryClient();
   
-  const updateStock = async (order: OrderWithDetails) => {
-    if (!order.center_id || !order.items || order.items.length === 0) return;
-
-    const stockUpdates = order.items.map(item => {
-      return supabase.rpc('increment_center_stock' as any, {
-        p_center_id: order.center_id!,
-        p_stock_item_id: item.stock_item_id,
-        p_quantity: item.quantity
-      });
-    });
-
-    const results = await Promise.all(stockUpdates);
-    results.forEach(result => {
-      if (result.error) {
-        throw new Error(`Failed to update stock: ${result.error.message}`);
-      }
-    });
-  };
-
   return useMutation({
     mutationFn: async ({ id, status, payment_status, order }: { id: string; status?: string; payment_status?: string, order?: OrderWithDetails }) => {
       const updates: OrderUpdate = {};
       if (status) updates.status = status;
       if (payment_status) updates.payment_status = payment_status;
 
-      // If approving, update stock first
-      if (status === 'approved' && order) {
-        await updateStock(order);
-      } else if (status === 'approved' && !order) {
-        console.warn('Order details not provided for stock update. This is not ideal.');
+      if (status === 'approved') {
+        const { error } = await supabase.rpc('finalize_order', { _order_id: id });
+        if (error) throw error;
+        const { data, error: fetchError } = await supabase.from('orders').select().eq('id', id).single();
+        if (fetchError) throw fetchError;
+        return data;
       }
 
       const { data, error } = await supabase

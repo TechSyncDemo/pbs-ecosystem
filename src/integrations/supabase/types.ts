@@ -620,6 +620,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          item_type: string
           order_id: string
           quantity: number
           stock_item_id: string
@@ -630,6 +631,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          item_type?: string
           order_id: string
           quantity?: number
           stock_item_id: string
@@ -639,6 +641,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          item_type?: string
           order_id?: string
           quantity?: number
           stock_item_id?: string
@@ -680,6 +683,7 @@ export type Database = {
           razorpay_payment_id: string | null
           razorpay_signature: string | null
           status: string | null
+          stock_released_at: string | null
           total_amount: number
           updated_at: string
         }
@@ -701,6 +705,7 @@ export type Database = {
           razorpay_payment_id?: string | null
           razorpay_signature?: string | null
           status?: string | null
+          stock_released_at?: string | null
           total_amount?: number
           updated_at?: string
         }
@@ -721,6 +726,7 @@ export type Database = {
           razorpay_payment_id?: string | null
           razorpay_signature?: string | null
           status?: string | null
+          stock_released_at?: string | null
           total_amount?: number
           updated_at?: string
         }
@@ -1236,8 +1242,18 @@ export type Database = {
         }
         Returns: Json
       }
+      can_read_tutorial: { Args: { _tutorial_id: string }; Returns: boolean }
       decrement_stock: {
         Args: { p_center_id: string; p_course_id: string; p_quantity: number }
+        Returns: undefined
+      }
+      finalize_order: {
+        Args: {
+          _order_id: string
+          _payment_id?: string
+          _razorpay_order_id?: string
+          _signature?: string
+        }
         Returns: undefined
       }
       generate_center_code: { Args: { state_code?: string }; Returns: string }

@@ -111,18 +111,7 @@ export function useCreateStudent() {
 
       if (error) throw error;
 
-      // Decrement stock by 1 for this course at this center
-      const { error: stockError } = await supabase.rpc('decrement_stock', {
-        p_center_id: student.center_id,
-        p_course_id: student.course_id,
-        p_quantity: 1,
-      });
-
-      if (stockError) {
-        console.error('Stock decrement failed:', stockError.message);
-        // Don't throw — admission succeeded, just warn
-        toast.warning('Student admitted but stock could not be decremented.');
-      }
+      // The admission trigger consumes stock in the same transaction as this insert.
 
       return data;
     },

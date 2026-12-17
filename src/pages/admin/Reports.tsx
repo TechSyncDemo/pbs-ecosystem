@@ -1,3 +1,4 @@
+import { csvCell } from '@/lib/csv';
 import { useState, useMemo } from 'react';
 import {
   FileText,
@@ -69,8 +70,8 @@ function useAllCenterStocks() {
 
 function exportCSV(filename: string, headers: string[], rows: string[][]) {
   const csv = [
-    headers.join(','),
-    ...rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+    headers.map(csvCell).join(','),
+    ...rows.map(r => r.map(csvCell).join(','))
   ].join('\n');
   const blob = new Blob([csv], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);

@@ -1,3 +1,4 @@
+import { downloadTutorial } from '@/lib/tutorialFiles';
 import { useState, useMemo } from 'react';
 import { FileText, Download, ExternalLink, BookText, Folder } from 'lucide-react';
 import CenterLayout from '@/layouts/CenterLayout';
@@ -20,10 +21,11 @@ export default function CenterTutorials() {
     queryKey: ['center-auth-ids', user?.centerId],
     enabled: !!user?.centerId,
     queryFn: async () => {
+      if (!user?.centerId) return [];
       const { data, error } = await supabase
         .from('center_courses')
         .select('course_id, courses(authorization_id)')
-        .eq('center_id', user!.centerId!)
+        .eq('center_id', user.centerId)
         .eq('status', 'active');
       if (error) throw error;
       const authIds = [...new Set(
@@ -137,10 +139,8 @@ export default function CenterTutorials() {
                       </Button>
                     )}
                     {tutorial.file_url && (
-                      <Button size="sm" asChild>
-                        <a href={tutorial.file_url} target="_blank" rel="noopener noreferrer">
-                          <Download className="w-4 h-4 mr-1" />PDF
-                        </a>
+                      <Button size="sm" onClick={() => tutorial.file_url && downloadTutorial(tutorial.file_url, tutorial.file_name)}>
+                        <Download className="w-4 h-4 mr-1" />PDF
                       </Button>
                     )}
                   </div>

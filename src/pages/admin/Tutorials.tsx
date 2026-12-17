@@ -1,3 +1,4 @@
+import { downloadTutorial } from '@/lib/tutorialFiles';
 import { useState, useRef } from 'react';
 import AdminLayout from '@/layouts/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -81,8 +82,7 @@ export default function AdminTutorials() {
       setUploading(false);
       return;
     }
-    const { data: urlData } = supabase.storage.from('tutorials').getPublicUrl(path);
-    setFileUrl(urlData.publicUrl);
+    setFileUrl(path);
     setFileName(file.name);
     setFileSize(file.size);
     setUploading(false);
@@ -177,9 +177,9 @@ export default function AdminTutorials() {
                       </TableCell>
                       <TableCell>
                         {t.file_url ? (
-                          <a href={t.file_url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline flex items-center gap-1 text-sm">
-                            <FileText className="w-3 h-3" />{t.file_name || 'PDF'}
-                          </a>
+                          <Button variant="link" size="sm" onClick={() => t.file_url && downloadTutorial(t.file_url, t.file_name)}>
+                            <FileText className="w-3 h-3 mr-1" />{t.file_name || 'PDF'}
+                          </Button>
                         ) : '—'}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">

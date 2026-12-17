@@ -1,3 +1,4 @@
+import { csvCell } from '@/lib/csv';
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -95,19 +96,19 @@ export default function AdminStudents() {
       return;
     }
     const csvContent = [
-      ['Enrollment No', 'Name', 'Course', 'Center', 'Phone', 'Email', 'Course Fee', 'Fees Pending', 'Status', 'Admission Date'].join(','),
+      ['Enrollment No', 'Name', 'Course', 'Center', 'Phone', 'Email', 'Course Fee', 'Fees Pending', 'Status', 'Admission Date'].map(csvCell).join(','),
       ...data.map(s => [
         s.enrollment_no,
-        `"${s.name}"`,
-        `"${s.course_name || ''}"`,
-        `"${s.center_name || ''}"`,
+        s.name,
+        s.course_name || '',
+        s.center_name || '',
         s.phone,
         s.email || '',
         String(s.fee_paid || 0),
         String(s.fee_pending || 0),
         s.status || '',
         s.admission_date
-      ].join(','))
+      ].map(csvCell).join(','))
     ].join('\n');
 
     const blob = new Blob([csvContent], { type: 'text/csv' });

@@ -138,6 +138,7 @@ export default function CenterOrders() {
     name: string;
     qty: number;
     unit_price: number;
+    item_type: 'full_course' | 'exam_only';
   }>>([]);
   const [selectedCourse, setSelectedCourse] = useState('');
   const [quantity, setQuantity] = useState('1');
@@ -171,6 +172,7 @@ export default function CenterOrders() {
           name: itemName,
           qty: parseInt(quantity),
           unit_price: price,
+          item_type: type,
         },
       ]);
     }
@@ -247,20 +249,19 @@ export default function CenterOrders() {
     };
   };
 
-  const startRazorpayCheckout = async (orderRow: any, amountInr: number) => {
+  const startRazorpayCheckout = async (orderRow: any) => {
     const loaded = await loadRazorpayScript();
     if (!loaded) { toast.error('Failed to load payment gateway'); return; }
 
     const { data: rpOrder, error: fnErr } = await supabase.functions.invoke('create-razorpay-order', {
-      body: { amount_inr: amountInr, receipt: orderRow.order_no },
+      body: { order_id: orderRow.id },
     });
     if (fnErr || !rpOrder?.razorpay_order_id) {
       toast.error(fnErr?.message || rpOrder?.error || 'Could not initiate payment');
       return;
     }
 
-    // Persist razorpay order id so retries reuse it
-    await supabase.from('orders').update({ razorpay_order_id: rpOrder.razorpay_order_id }).eq('id', orderRow.id);
+    // The payment service binds and reuses the checkout identifier.
 
     const rzp = new window.Razorpay({
       key: rpOrder.key_id,
@@ -346,15 +347,17 @@ export default function CenterOrders() {
         notes: 'Razorpay',
       },
       items: orderItems.map(item => ({
-        stock_item_id: courseToStockItem.get(item.course_id)!,
+        stock_item_id: courseToStockItem.get(item.course_id) ?? '',
         quantity: item.qty,
         unit_price: item.unit_price,
+        item_type: item.item_type,
         total_price: item.qty * item.unit_price,
       })),
     });
 
     if (appliedCoupon?.valid && created?.id) {
-      await applyCouponToOrder(appliedCoupon.code!, centerId, created.id, orderTotal);
+      const couponResult = await applyCouponToOrder(appliedCoupon.code ?? '', centerId, created.id, orderTotal);
+      if (!couponResult.valid) { toast.error(couponResult.error || 'Coupon could not be applied'); return; }
     }
 
     setIsOrderDialogOpen(false);
@@ -362,12 +365,12 @@ export default function CenterOrders() {
     handleRemoveCoupon();
 
     if (created?.id) {
-      await startRazorpayCheckout({ ...created, order_no: created.order_no }, Number(finalTotal));
+      await startRazorpayCheckout({ ...created, order_no: created.order_no });
     }
   };
 
   const handleRetryPayment = async (order: any) => {
-    await startRazorpayCheckout(order, Number(order.total_amount || 0));
+    await startRazorpayCheckout(order);
   };
 
   const handleDownloadBill = (order: any) => {
