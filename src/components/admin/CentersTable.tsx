@@ -83,14 +83,27 @@ export function CentersTable({ centers, onEdit, onToggleStatus, isUpdating }: Ce
     setIsResetting(true);
     try {
       const { data: session } = await supabase.auth.getSession();
+      if (!session.session) {
+        toast.error("Your session has expired. Please sign in again.");
+        return;
+      }
       const response = await supabase.functions.invoke("reset-center-password", {
         body: { centerId: resetPasswordCenter.id, newPassword },
         headers: { Authorization: `Bearer ${session.session?.access_token}` },
       });
       if (response.error) {
-        toast.error(response.error.message || "Failed to reset password");
+        let message = response.error.message || "Failed to reset password";
+        try {
+          const details = await response.error.context?.json();
+          if (typeof details?.error === "string") message = details.error;
+        } catch {
+          // Network failures may not contain a JSON response.
+        }
+        toast.error(message);
+      } else if (!response.data?.success) {
+        toast.error(response.data?.error || "Failed to reset password");
       } else {
-        toast.success("Password updated successfully");
+        toast.success(response.data.message || "Password updated successfully");
         setResetPasswordCenter(null);
         setNewPassword("");
       }
